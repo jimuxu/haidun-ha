@@ -50,44 +50,55 @@ docker restart homeassistant
 
 ## 配置
 
-集成用的是 APP 登录后的 `token` + `refresh_token` 两个凭证，**不需要账号密码**。
+集成**不需要抓包**，直接填手机号收验证码即可，token 由集成自己换取和续期。
 
-### 获取凭证
+### 手机号登录（推荐）
 
-方法 A：抓包（通用）
-用抓包工具（如 mitmproxy）抓「海顿云家」APP 的登录请求，从响应体里取：
+1. 设置 → 设备与服务 → 添加集成 → 搜「海顿云家」
+2. 选 **手机号 + 验证码登录**，填手机号 → 提交
+3. 手机会收到短信验证码，填进去 → 提交
+4. 账号下只有一台设备会直接完成；多台会让你选
+
+凭证失效时不用删集成：HA 会弹出「需要重新认证」，或手动进
+设置 → 设备与服务 → 海顿云家 → **配置** → 手机号 + 验证码重新登录，
+实体 ID 与历史数据都不受影响。
+
+### 手动填写 token（备选）
+
+老版本或想复用已有凭证时，选「手动填写 token」，填入：
 
 ```json
-{ "status": 0, "data": { "token": "...", "refresh_token": "..." } }
+{ "token": "...", "refresh_token": "..." }
 ```
 
-方法 B：手机号 + 短信验证码（需要你自己调用）
-登录流程的关键点是 **验证码用途 `type` 必须为 `7`**（APP 登录页用的就是 7，不是 2，填错会一直提示验证码无效）：
+请求头需要 `App-Project-Id: a5e2bc76a93b4d599d204441648f1adb`，否则报项目不存在。
 
-1. `POST {USER_HOST}/appLogin/v2/getCode`，body `{"mobile": "手机号", "type": 7, "areaCode": "86"}`
-2. 带着短信码登录，拿到 `token` / `refresh_token`
+### 对接细节（给二次开发者）
 
-请求必须带这些头，否则会返回项目不存在：
+| 用途 | 请求 | body |
+| --- | --- | --- |
+| 发验证码 | `POST /tsmart-user-api/code/v2/getCode` | `{"userName":"手机号","companyId":"e358fff916ae453b80fe4be4e260c70c","type":7}` |
+| 验证码登录 | `POST /tsmart-user-api/appLogin/v2/quickLogin` | `{"userName":"手机号","code":"1234","companyId":"e358fff916ae453b80fe4be4e260c70c"}` |
+| 换 token | `GET /tsmart-user-api/appLogin/v2/refreshAccessToken` | 把 refresh_token 放进 `Authorization` 头 |
 
-```
-App-Project-Id: a5e2bc76a93b4d599d204441648f1adb
-Accept-Language: zh_CN
-Content-Type: application/json; charset=utf-8
-```
+> 关键坑：验证码用途 `type` 必须是 **7**（APP 登录页用的值）。用 2（"快捷登录"）会一直提示验证码无效——这是最初接入时踩了最久的坑。
 
-### 续期与更新凭证
+## 凭证是怎么保活的
 
-- 正常情况下不用管，集成每 2 小时自动续期。
-- `refresh_token` 也失效时（例如长期断电、APP 改过密码），
-  设置 → 设备与服务 → 海顿云家 → **配置** → 填入新的两个令牌即可，无需删除重装。
-- 命令行校验：
+这套集成**没有任何需要维持的长连接会话**，所以断电、断网、Wi-Fi 重连都不会"掉线"：
 
-```bash
-python tools/token.py <refresh_token>                          # 换新 token
-python tools/token.py --check <token> <device_id>              # 验证 token 是否可用
-```
+- **读**：每 30 秒发一次普通 HTTP POST，无状态。某次失败只是下个周期重试，不需要重新登录。
+- **写**：只在你要改温度/开关机时，临时建立一次 TLS MQTT 连接、发一条命令、立刻断开。不常驻，也就无所谓保活。
+- **token**：本地计时，接近过期（约 1 小时 49 分）时调用 `refreshAccessToken` 换新，成功后**立刻写回 config entry**（v1.0.1 起），下次重启直接可用。
+- 实测服务端签发的 access token 存活时间比 APK 里硬编码的 2 小时更长（放过 7 小时仍返回正常），所以刷新动作其实很少触发。
 
-> ⚠️ 同一份 `refresh_token` 不要在多处同时刷新，否则可能互相顶掉。已经在 HA 里用了就不要再手动跑续期。
+会真正让集成失效的只有三种情况：
+
+1. 你在手机 APP 里**改了密码**，或手动退出登录 —— 服务端吊销整条令牌链；
+2. `refresh_token` 每次刷新都可能轮换，如果恰好在新令牌还没落盘时断电（v1.0.1 之前只在关机时保存，风险更大）；
+3. 同一份 `refresh_token` 在别处被重复刷新，旧的可能被顶掉。
+
+出现第 1 种情况时，HA 会报「认证失效，请重新配置」，此时去 **设置 → 设备与服务 → 海顿云家 → 配置**，填入新的两个令牌即可，实体 ID 和历史数据都不受影响。
 
 ## 技术说明
 

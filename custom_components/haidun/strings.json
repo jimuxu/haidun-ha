@@ -1,9 +1,32 @@
 {
   "config": {
+    "flow_title": "海顿云家",
     "step": {
       "user": {
         "title": "海顿云家",
-        "description": "填入登录凭证。token 与 refresh_token 可以从海顿云家 APP 的登录抓包中获得，或使用辅助脚本获取。",
+        "description": "选择接入方式。推荐用手机号登录，token 会自动换取和续期。",
+        "menu_options": {
+          "phone": "手机号 + 验证码登录",
+          "manual": "手动填写 token"
+        }
+      },
+      "phone": {
+        "title": "输入手机号",
+        "description": "填写海顿云家 APP 的登录手机号，提交后会收到短信验证码。",
+        "data": {
+          "phone": "手机号"
+        }
+      },
+      "code": {
+        "title": "输入验证码",
+        "description": "验证码已发送到 {phone}，请查看短信后填写。",
+        "data": {
+          "code": "短信验证码"
+        }
+      },
+      "manual": {
+        "title": "手动填写 token",
+        "description": "填入抓包得到的 token 与 refresh_token。",
         "data": {
           "token": "访问令牌 (token)",
           "refresh_token": "刷新令牌 (refresh_token)"
@@ -18,19 +41,43 @@
       }
     },
     "error": {
-      "auth": "凭证已失效，请重新获取 token / refresh_token",
+      "auth": "凭证已失效，请重新登录",
+      "invalid_code": "验证码错误或已过期，请重新输入",
+      "send_code_failed": "验证码发送失败，请确认手机号是否正确、是否过于频繁",
       "cannot_connect": "无法连接拓邦云，请检查网络",
       "unknown": "未知错误，请查看日志"
     },
     "abort": {
-      "already_configured": "该设备已配置"
+      "already_configured": "该设备已配置",
+      "reauth_successful": "重新登录成功"
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "更新凭证",
-        "description": "当 token 与 refresh_token 都失效时，在此填入新的凭证。",
+        "description": "token 失效时在此重新登录，实体和历史数据不受影响。",
+        "menu_options": {
+          "phone": "手机号 + 验证码重新登录",
+          "manual": "手动填写 token"
+        }
+      },
+      "phone": {
+        "title": "输入手机号",
+        "description": "填写账号手机号，提交后会收到短信验证码。",
+        "data": {
+          "phone": "手机号"
+        }
+      },
+      "code": {
+        "title": "输入验证码",
+        "description": "验证码已发送到 {phone}。",
+        "data": {
+          "code": "短信验证码"
+        }
+      },
+      "manual": {
+        "title": "手动填写 token",
         "data": {
           "token": "访问令牌 (token)",
           "refresh_token": "刷新令牌 (refresh_token)"
@@ -39,6 +86,8 @@
     },
     "error": {
       "auth": "凭证校验失败",
+      "invalid_code": "验证码错误或已过期",
+      "send_code_failed": "验证码发送失败",
       "cannot_connect": "无法连接拓邦云"
     }
   }

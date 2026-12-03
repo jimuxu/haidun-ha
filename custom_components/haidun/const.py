@@ -4,10 +4,15 @@ DOMAIN = "haidun"
 
 # 云端配置
 PROJECT_ID = "a5e2bc76a93b4d599d204441648f1adb"
+COMPANY_ID = "e358fff916ae453b80fe4be4e260c70c"
 USER_HOST = "https://tsmart-user-api.topband-cloud.com/tsmart-user-api"
 DEVICE_HOST = "https://tsmart-device-api.topband-cloud.com/tsmart-device-api"
 MQTT_HOST = "tsmart-mqtt.topband-cloud.com"
 MQTT_PORT = 8883
+
+# 短信验证码用途：7 = APP 登录页（≠2，用错会一直提示验证码无效）
+CODE_TYPE_LOGIN = 7
+CODE_COOLDOWN = 60  # 秒，两次发码的最小间隔
 
 # token 有效期（APK 硬编码 7170000ms），提前 10 分钟刷新
 TOKEN_TTL = 7170
@@ -32,6 +37,7 @@ TEMP_DIV = 10.0
 
 CONF_TOKEN = "token"
 CONF_REFRESH_TOKEN = "refresh_token"
+CONF_PHONE = "phone"
 CONF_DEVICE_ID = "device_id"
 CONF_GATEWAY_UID = "gateway_uid"
 CONF_PRODUCT_ID = "product_id"

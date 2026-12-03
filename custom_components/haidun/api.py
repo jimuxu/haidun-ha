@@ -9,10 +9,13 @@ import ssl
 import struct
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 
 import aiohttp
 
 from .const import (
+    CODE_TYPE_LOGIN,
+    COMPANY_ID,
     DEVICE_HOST,
     MQTT_HOST,
     MQTT_PORT,
@@ -154,6 +157,8 @@ class HaidunApi:
         self.token = token
         self.refresh_token = refresh_token
         self._token_time = time.time()
+        # 刷新成功后的回调，用于立刻把新 token 落盘（避免断电丢失）
+        self.on_token_refresh: Callable[[], Awaitable[None]] | None = None
 
     # ---- 内部
     def _headers(self, auth: str | None = None) -> dict:
@@ -165,12 +170,17 @@ class HaidunApi:
             "Authorization": auth if auth is not None else self.token,
         }
 
-    async def _post(self, base: str, path: str, body: dict, auth: str | None = None) -> dict:
+    async def _post(
+        self, base: str, path: str, body: dict, auth: str | None = None, anonymous: bool = False
+    ) -> dict:
+        headers = self._headers(auth)
+        if anonymous:
+            headers.pop("Authorization", None)
         try:
             async with self._session.post(
                 base + path,
                 data=json.dumps(body, ensure_ascii=False),
-                headers=self._headers(auth),
+                headers=headers,
                 timeout=aiohttp.ClientTimeout(total=20),
             ) as resp:
                 text = await resp.text()
@@ -208,9 +218,53 @@ class HaidunApi:
         self._token_time = time.time()
         _LOGGER.debug("海顿云家 token 已刷新")
 
+        # refresh_token 可能每次轮换，必须立刻落盘，否则重启后手里只剩失效的旧令牌
+        if self.on_token_refresh is not None:
+            try:
+                await self.on_token_refresh()
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("保存海顿云家 token 失败")
+
     async def _ensure_token(self) -> None:
         if self.token_stale():
             await self.async_refresh_token()
+
+    # ---- 短信验证码登录（配置流程用，不依赖已有 token）
+    async def async_send_code(self, phone: str, code_type: int = CODE_TYPE_LOGIN) -> None:
+        """给手机号发验证码。code_type 必须是 7（APP 登录页），用 2 会一直提示验证码无效。"""
+        data = await self._post(
+            USER_HOST,
+            "/code/v2/getCode",
+            {"userName": phone, "companyId": COMPANY_ID, "type": code_type},
+            anonymous=True,
+        )
+        if data.get("status") != 0:
+            raise HaidunError(str(data.get("message") or data)[:200])
+
+    async def async_login_with_code(self, phone: str, code: str) -> None:
+        """用手机号 + 短信验证码换 token / refreshToken。"""
+        data = await self._post(
+            USER_HOST,
+            "/appLogin/v2/quickLogin",
+            {"userName": phone, "code": code, "companyId": COMPANY_ID},
+            anonymous=True,
+        )
+        status = data.get("status")
+        if status != 0:
+            message = str(data.get("message") or data)
+            if status in (200104, 200105, 200106):
+                raise HaidunAuthError(message)
+            raise HaidunError(message)
+
+        payload = data.get("data") or {}
+        token = payload.get("token")
+        refresh_token = payload.get("refreshToken") or payload.get("refresh_token")
+        if not token or not refresh_token:
+            raise HaidunAuthError(f"登录未返回令牌: {str(payload)[:200]}")
+        self.token = token
+        self.refresh_token = refresh_token
+        self._token_time = time.time()
+        _LOGGER.debug("海顿云家 短信登录成功")
 
     # ---- 业务
     async def async_family_list(self) -> list:

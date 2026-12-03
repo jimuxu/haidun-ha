@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import HaidunApi, HaidunAuthError, HaidunError
@@ -66,7 +67,8 @@ class HaidunCoordinator(DataUpdateCoordinator[dict]):
         try:
             detail = await self.api.async_detail(self.device_id)
         except HaidunAuthError as err:
-            raise UpdateFailed(f"认证失效，请重新配置: {err}") from err
+            # 交给 HA 弹出"重新认证"，用户直接用手机号+验证码重登
+            raise ConfigEntryAuthFailed(str(err)) from err
         except HaidunError as err:
             raise UpdateFailed(str(err)) from err
 
