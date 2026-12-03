@@ -1,0 +1,17 @@
+# 规则例外：集成源码需要提交
+!custom_components/
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+
+# 凭证，切勿提交
+tb_token.json
+*token*.json
+*.pem
+*.flows
+.env

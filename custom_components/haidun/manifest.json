@@ -1,0 +1,13 @@
+{
+  "domain": "haidun",
+  "name": "海顿云家 (Haidun)",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/jimuxu/haidun-ha#readme",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/jimuxu/haidun-ha/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}
