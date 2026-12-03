@@ -1,7 +1,7 @@
 {
   "domain": "haidun",
   "name": "海顿云家 (Haidun)",
-  "codeowners": [],
+  "codeowners": ["@jimuxu"],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/jimuxu/haidun-ha#readme",
